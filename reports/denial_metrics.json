@@ -1,0 +1,227 @@
+{
+  "generated_from": "synthetic generator",
+  "kpis": {
+    "total_claims": 45011,
+    "denial_rate": 0.07300437670791585,
+    "clean_claim_rate": 0.9269956232920842,
+    "denied_claims": 3286,
+    "total_billed": 284081539.22,
+    "total_allowed": 132006371.69,
+    "total_collected": 123975510.62,
+    "net_collection_rate": 0.9391630800302622,
+    "denied_allowed_dollars": 9485225.15,
+    "avg_days_in_ar": 42.450667614583104,
+    "median_days_in_ar": 41.0
+  },
+  "benchmarks": {
+    "denial_rate": 0.05,
+    "clean_claim_rate": 0.95,
+    "net_collection_rate": 0.96,
+    "avg_days_in_ar": 40
+  },
+  "top_denial_reasons": [
+    {
+      "denial_carc": "CO-197",
+      "denial_category": "Authorization",
+      "preventable": true,
+      "recoverable": true,
+      "claims": 709,
+      "allowed_dollars": 2109785.0,
+      "pct_of_denied_dollars": 0.22242856301624,
+      "cum_pct": 0.22242856301624
+    },
+    {
+      "denial_carc": "CO-16",
+      "denial_category": "Coding / Missing Info",
+      "preventable": true,
+      "recoverable": true,
+      "claims": 344,
+      "allowed_dollars": 1162520.32,
+      "pct_of_denied_dollars": 0.12256117294168814,
+      "cum_pct": 0.34498973595792815
+    },
+    {
+      "denial_carc": "CO-27",
+      "denial_category": "Eligibility",
+      "preventable": true,
+      "recoverable": false,
+      "claims": 383,
+      "allowed_dollars": 965900.96,
+      "pct_of_denied_dollars": 0.1018321594611805,
+      "cum_pct": 0.44682189541910866
+    },
+    {
+      "denial_carc": "CO-50",
+      "denial_category": "Medical Necessity",
+      "preventable": false,
+      "recoverable": true,
+      "claims": 365,
+      "allowed_dollars": 924050.31,
+      "pct_of_denied_dollars": 0.09741996582969882,
+      "cum_pct": 0.5442418612488075
+    },
+    {
+      "denial_carc": "CO-15",
+      "denial_category": "Authorization",
+      "preventable": true,
+      "recoverable": true,
+      "claims": 218,
+      "allowed_dollars": 732445.82,
+      "pct_of_denied_dollars": 0.07721965566626532,
+      "cum_pct": 0.6214615169150728
+    },
+    {
+      "denial_carc": "CO-97",
+      "denial_category": "Bundling",
+      "preventable": false,
+      "recoverable": true,
+      "claims": 166,
+      "allowed_dollars": 527485.02,
+      "pct_of_denied_dollars": 0.05561122816362455,
+      "cum_pct": 0.6770727450786973
+    },
+    {
+      "denial_carc": "CO-11",
+      "denial_category": "Coding",
+      "preventable": true,
+      "recoverable": true,
+      "claims": 179,
+      "allowed_dollars": 516129.3,
+      "pct_of_denied_dollars": 0.05441402727272108,
+      "cum_pct": 0.7314867723514183
+    },
+    {
+      "denial_carc": "CO-22",
+      "denial_category": "COB",
+      "preventable": true,
+      "recoverable": true,
+      "claims": 133,
+      "allowed_dollars": 515346.0,
+      "pct_of_denied_dollars": 0.054331446207157234,
+      "cum_pct": 0.7858182185585756
+    }
+  ],
+  "payer_scorecard": [
+    {
+      "payer": "Aetna Managed Care",
+      "claims": 5515.0,
+      "denial_rate": 0.11876699909338169,
+      "avg_days_to_pay": 44.48467815049864,
+      "net_collection_rate": 0.9047836847160606,
+      "pct_denials_preventable": 0.9083969465648855,
+      "denied_allowed": 1902476.04
+    },
+    {
+      "payer": "Medicaid",
+      "claims": 6844.0,
+      "denial_rate": 0.08547632963179427,
+      "avg_days_to_pay": 42.86966686148451,
+      "net_collection_rate": 0.934093104385203,
+      "pct_denials_preventable": 0.7299145299145299,
+      "denied_allowed": 1255547.42
+    },
+    {
+      "payer": "UnitedHealthcare",
+      "claims": 6091.0,
+      "denial_rate": 0.07962567722869808,
+      "avg_days_to_pay": 42.4370382531604,
+      "net_collection_rate": 0.9369564559804964,
+      "pct_denials_preventable": 0.7835051546391752,
+      "denied_allowed": 1600157.23
+    },
+    {
+      "payer": "BlueCross PPO",
+      "claims": 9606.0,
+      "denial_rate": 0.0638142827399542,
+      "avg_days_to_pay": 42.13137622319384,
+      "net_collection_rate": 0.9426745071384632,
+      "pct_denials_preventable": 0.8075040783034257,
+      "denied_allowed": 2212513.25
+    },
+    {
+      "payer": "Medicare",
+      "claims": 16955.0,
+      "denial_rate": 0.05591271011501032,
+      "avg_days_to_pay": 41.80572102624595,
+      "net_collection_rate": 0.9523356346341337,
+      "pct_denials_preventable": 0.7236286919831224,
+      "denied_allowed": 2514531.21
+    }
+  ],
+  "service_line": [
+    {
+      "service_line": "Inpatient Surgery",
+      "claims": 4508,
+      "denied": 326,
+      "denied_allowed": 4723460.600000001,
+      "denial_rate": 0.07231588287488909
+    },
+    {
+      "service_line": "Outpatient Surgery",
+      "claims": 6311,
+      "denied": 460,
+      "denied_allowed": 2264504.64,
+      "denial_rate": 0.07288860719378862
+    },
+    {
+      "service_line": "Cardiology",
+      "claims": 5471,
+      "denied": 336,
+      "denied_allowed": 750680.53,
+      "denial_rate": 0.061414732224456224
+    },
+    {
+      "service_line": "Orthopedics",
+      "claims": 3601,
+      "denied": 228,
+      "denied_allowed": 696030.17,
+      "denial_rate": 0.06331574562621493
+    },
+    {
+      "service_line": "Emergency",
+      "claims": 9859,
+      "denied": 901,
+      "denied_allowed": 653741.8500000001,
+      "denial_rate": 0.0913885789633837
+    },
+    {
+      "service_line": "Radiology",
+      "claims": 6817,
+      "denied": 504,
+      "denied_allowed": 232280.38,
+      "denial_rate": 0.07393281502127036
+    },
+    {
+      "service_line": "Behavioral Health",
+      "claims": 2772,
+      "denied": 197,
+      "denied_allowed": 127558.04,
+      "denial_rate": 0.07106782106782107
+    },
+    {
+      "service_line": "Laboratory",
+      "claims": 5672,
+      "denied": 334,
+      "denied_allowed": 36968.939999999995,
+      "denial_rate": 0.058885754583921014
+    }
+  ],
+  "recovery": {
+    "recoverable_pool": 7439525.999999999,
+    "already_recovered": 1454364.0799999998,
+    "not_worked_pool": 4847599.550000001,
+    "target_work_rate": 0.85,
+    "expected_overturn": 0.56,
+    "incremental_cash_at_target": 2307457.3858000007
+  },
+  "prevention": {
+    "front_end_denied_claims": 1897,
+    "front_end_denied_allowed": 5403275.970000001,
+    "permanent_loss_dollars": 2045699.15,
+    "reduction_modeled": 0.3,
+    "prevented_claims": 569.1,
+    "cash_write_off_avoided": 613709.745,
+    "rework_cost_avoided": 14227.5,
+    "total_annual_benefit": 627937.245
+  }
+}
