@@ -21,7 +21,7 @@ This project takes a year of claim-line data and produces the analysis a revenue
 
 ## A Note on the Data
 
-Real 835/837 remittance data is protected health information and cannot ship in a public repository. The notebook generates a synthetic claim file with the same structure and the same behaviors seen in production: contractual write-downs (CO-45) and patient-responsibility balances (PR codes) mixed in with real denials, one payer running hot on authorization denials, emergency visits skewing toward eligibility problems, and denied dollars aging longer than clean claims. Drop a real extract into `data/raw/claims.csv` with the documented schema and every figure below regenerates against it, no code changes required.
+Real 835/837 remittance data is protected health information and cannot ship in a public repository. The notebook generates a synthetic claim file with the same structure and the same behaviors seen in production: contractual write-downs (CO-45) and patient-responsibility balances (PR codes) mixed in with real denials, one payer running hot on authorization denials, emergency visits skewing toward eligibility problems, and denied claims taking longer to remit than clean claims. Drop a real extract into `data/raw/claims.csv` with the documented schema and every figure below regenerates against it, no code changes required.
 
 ---
 
@@ -36,33 +36,35 @@ Real 835/837 remittance data is protected health information and cannot ship in 
 | Denial rate | ~7.3% | < 5% | Above target; room to close |
 | Clean claim rate | ~92.7% | > 95% | Slightly under |
 | Net collection rate | ~93.9% | > 96% | A few points of yield leaking |
-| Average days in A/R | ~42 | < 40 | Near target: this is a denial-quality problem, not a follow-up-speed one |
+| Average days to remittance | ~42 | No target | Submission to remittance across paid and denied claims; not days in A/R |
+
+A claim counts as denied only when its status is Denied or Recovered **and** its CARC is a true denial. Rows where the two disagree (such as Denied with CO-45) are reported as a data-quality count: 0 in the synthetic run.
 
 ### The Findings That Reorder the Priority List
 
-1. **Authorization (CO-197) is the single largest denied-dollar bucket**, and roughly the top six reason codes account for about three-quarters of all denied dollars. Most of those top codes are preventable at the front end, so the biggest lever is authorization and eligibility work, not a larger appeals team.
-2. **One payer is a rate problem; two are dollars problems.** Aetna Managed Care denies at roughly double every other payer's rate, and about 90% of its denials are preventable and concentrated in authorization codes, the signature of a payer whose auth rules changed. Medicare and BlueCross have healthy rates but generate the largest raw denied-dollar totals because of volume.
+1. **Authorization (CO-197) is the single largest denied-dollar bucket**, and the top six reason codes account for about two-thirds (68%) of all denied dollars. Most of those top codes are preventable at the front end, so the biggest lever is authorization and eligibility work, not a larger appeals team.
+2. **One payer is a rate problem; two are dollars problems.** Aetna Managed Care denies 11.9% of claims, about 1.4 times the next-highest payer (Medicaid, 8.5%) and about double Medicare (5.6%), and about 90% of its denials are preventable and concentrated in authorization codes, the signature of a payer whose auth rules changed. Medicare and BlueCross have healthy rates but generate the largest raw denied-dollar totals because of volume.
 3. **Roughly $4.8M in appealable denials is sitting un-worked**, which converts to about $2.3M in incremental cash at an 85% work rate and the overturn rate already being achieved.
-4. **A 30% reduction in front-end denials returns a mid-six-figure annual benefit** from avoided write-offs and rework, before counting the cash-flow gain from denials that never age.
+4. **A 30% reduction in front-end denials returns a mid-six-figure annual benefit** from avoided write-offs and rework, before counting the cash-flow gain: denied claims take about twice as long to remit (79 days vs. 40).
 
 ---
 
 ## Methodology
 
 ### 1. Data Hygiene First
-The analysis separates true denials from contractual write-downs (CO-45) and patient-responsibility balances (PR-1/2/3) before computing any denial metric. Counting either as a denial inflates the denial rate and corrupts the recovery math, because there is nothing to appeal. A CARC reference table tags every code with its category and two flags: `preventable` (could a front-end process change have stopped it) and `recoverable` (is there real money to chase via appeal).
+The analysis separates true denials from contractual write-downs (CO-45) and patient-responsibility balances (PR-1/2/3) before computing any denial metric. Counting either as a denial inflates the denial rate and corrupts the recovery math, because there is nothing to appeal. One rule is used in every view (KPIs, Pareto, payer scorecard, decision models and the SQL): a claim is denied only when its status is Denied or Recovered and its CARC is a true denial. Rows where status and code disagree are counted separately as a data-quality issue. A CARC reference table tags every code with its category and two flags: `preventable` (could a front-end process change have stopped it) and `recoverable` (is there real money to chase via appeal).
 
 ### 2. KPI Layer
-Denial rate, clean claim rate, net collection rate, and days in A/R, measured on adjudicated third-party claims and benchmarked against HFMA-style best-practice thresholds.
+Denial rate, clean claim rate, and net collection rate against best-practice targets, plus average days from submission to remittance, all on adjudicated third-party claims. Days to remittance has no target: it covers paid and denied claims and is not days in A/R.
 
 ### 3. Denied-Dollar Pareto
 Denial reasons ranked by allowed (contractual) dollars rather than frequency, colored by preventability, with a cumulative share line to show concentration.
 
 ### 4. Payer Scorecard
-One row per payer: denial rate, average days to pay, net collection rate, and the share of that payer's denials that were preventable up front. The preventable share is what distinguishes a payer-relations conversation from a routine follow-up problem.
+One row per payer: denial rate, average days to remit, net collection rate, and the share of that payer's denials that were preventable up front. The preventable share is what distinguishes a payer-relations conversation from a routine follow-up problem.
 
-### 5. Service-Line and A/R Aging Views
-Denied dollars by service line (surgical lines dominate on charge size; emergency leads on rate for structural reasons), plus an A/R aging split showing denied dollars over-represented in the 61-to-120-day buckets.
+### 5. Service-Line, Time-to-Remittance, and Open A/R Views
+Denied dollars by service line (surgical lines dominate on charge size; emergency leads on rate for structural reasons). A time-to-remittance view groups allowed dollars for all claims, paid and denied, by days from submission to remittance: 71% of denied dollars remit after 60 days, and no claim that was not denied takes longer than 59. A separate open-A/R view takes allowed minus paid to date for claims unresolved at a stated as-of date; at 2024-12-31 it is about $21.2M. The data has no write-off dates, so denied balances in the older buckets are an upper bound.
 
 ### 6. Two Decision Models
 - **Appeal recovery:** sizes the recoverable pool, what has been recovered, and the un-worked backlog, then estimates incremental cash at a target work rate and a realistic overturn rate.
@@ -83,7 +85,7 @@ All plots auto-save to `visualizations/` on notebook run.
 | 02 | `02_denial_pareto.png` | Denied dollars by reason code, colored by preventability, cumulative line |
 | 03 | `03_denial_by_payer.png` | Denial rate by payer with denied-dollar magnitude |
 | 04 | `04_denial_by_service_line.png` | Denied dollars by service line |
-| 05 | `05_ar_aging.png` | A/R aging, clean vs. denied dollars |
+| 05 | `05_time_to_remittance.png` | Allowed dollars by days from submission to remittance, denied vs. not denied |
 | 06 | `06_recovery_opportunity.png` | Appeal recovery waterfall: sizing the un-worked backlog |
 | 07 | `07_prevention_impact.png` | Front-end prevention: category volume and annual benefit |
 
@@ -103,6 +105,8 @@ revenue-cycle-denial-analysis/
 │   └── utils.py                   ← data generation, KPIs, models, plotting
 ├── sql/
 │   └── denial_queries.sql         ← warehouse queries for the same analysis
+├── tests/
+│   └── test_metrics.py            ← denial rule and open-A/R tests
 ├── reports/
 │   ├── executive_summary.md       ← non-technical stakeholder summary
 │   └── denial_metrics.json        ← all metrics (auto-generated)
@@ -144,6 +148,12 @@ jupyter lab notebooks/denial_analysis.ipynb
 ```
 
 Run all cells top to bottom. If `data/raw/claims.csv` is absent, the notebook generates the synthetic dataset automatically. All figures save to `visualizations/`, the processed dataset to `data/processed/`, and every metric to `reports/denial_metrics.json`.
+
+### Run the Tests
+
+```bash
+python -m pytest
+```
 
 ### Using a Real Claims Extract
 Place a CSV at `data/raw/claims.csv` with these columns: `claim_id, payer, payer_type, service_line, service_date, submission_date, remit_date, billed_amount, allowed_amount, paid_amount, claim_status, denial_carc`. The loader validates the schema and runs the identical analysis.

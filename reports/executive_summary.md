@@ -16,26 +16,26 @@ The question leadership needs answered is not "do we have denials." Every hospit
 
 ## What We Did
 
-We analyzed a full year of claim-line data covering claim status, payer, service line, billed and allowed amounts, denial reason codes, and the number of days each claim spent in accounts receivable. Before measuring anything, we removed two items that are constantly and wrongly counted as denials: contractual write-downs (the agreed difference between our charge and the negotiated rate) and patient-responsibility balances (deductible, coinsurance, copay). Neither is appealable, and leaving them in would have overstated our denial rate and inflated any recovery estimate. Every number in this summary reflects true denials only.
+We analyzed a full year of claim-line data covering claim status, payer, service line, billed and allowed amounts, denial reason codes, and the number of days from submission to remittance. Before measuring anything, we removed two items that are constantly and wrongly counted as denials: contractual write-downs (the agreed difference between our charge and the negotiated rate) and patient-responsibility balances (deductible, coinsurance, copay). Neither is appealable, and leaving them in would have overstated our denial rate and inflated any recovery estimate. Every number in this summary reflects true denials only: a claim counts as denied only when its status and its reason code both say so. No rows in this file had a status and code that disagreed.
 
 ---
 
 ## The Five Findings That Matter
 
-**1. Our denial rate is above best practice, and the leak is in claim quality, not follow-up speed.**
-The denial rate sits around 7.3% against a best-practice target under 5%, and net collection is a few points under target. Days in accounts receivable, by contrast, are close to benchmark. That combination points the fix at the front end of the process, where claims are created, rather than at the collections team, which is performing.
+**1. Our denial rate is above best practice.**
+The denial rate sits around 7.3% against a best-practice target under 5%, and net collection is a few points under target.
 
 **2. A handful of reason codes own most of the lost money.**
-Missing authorization is the single largest bucket of denied dollars by a wide margin, and roughly the top six reason codes account for about three-quarters of everything denied. Most of those top codes are preventable, meaning a process change before the claim went out could have stopped them. This is the finding that sets the priority list: the largest opportunity is authorization and eligibility work, not a bigger appeals operation.
+Missing authorization is the single largest bucket of denied dollars by a wide margin, and the top six reason codes account for about two-thirds (68%) of everything denied. Most of those top codes are preventable, meaning a process change before the claim went out could have stopped them. This is the finding that sets the priority list: the largest opportunity is authorization and eligibility work, not a bigger appeals operation.
 
 **3. One payer is genuinely broken; two others just carry the volume.**
-Aetna Managed Care denies at roughly twice the rate of every other payer, posts the worst net collection rate of the group, and here is the actionable part: about 90% of its denials are preventable and cluster in authorization codes. That pattern is the fingerprint of a payer whose authorization requirements changed faster than our claim edits kept up. It is a payer-relations conversation plus a system edit, not a claim-by-claim fight. Medicare and BlueCross, by contrast, have healthy denial rates; they show large denied-dollar totals only because they carry the most volume.
+Aetna Managed Care denies 11.9% of claims, about 1.4 times the next-highest payer (Medicaid, 8.5%) and about double Medicare (5.6%), posts the worst net collection rate of the group, and here is the actionable part: about 90% of its denials are preventable and cluster in authorization codes. That pattern is the fingerprint of a payer whose authorization requirements changed faster than our claim edits kept up. It is a payer-relations conversation plus a system edit, not a claim-by-claim fight. Medicare and BlueCross, by contrast, have healthy denial rates; they show large denied-dollar totals only because they carry the most volume.
 
 **4. Emergency will always deny high, and that is not a staff problem.**
 Emergency has the highest denial rate of any service line, driven by eligibility. This is structural. We are required to treat the patient before coverage can be verified. The realistic goal for the ED is catching coverage after the fact through a back-end eligibility sweep, not preventing the denial up front. Setting that expectation correctly saves the team from chasing a number that cannot be driven to zero.
 
-**5. Denied dollars sit in accounts receivable far longer than clean ones.**
-Clean claims settle inside 60 days. Denied and reworked claims pile up in the 61-to-120-day range because every denial restarts the billing clock. The longer a denied claim sits, the more likely it crosses a filing or appeal deadline and becomes a permanent write-off. Preventing a denial therefore does two things at once: it saves the write-off, and it pulls cash forward by two to four months.
+**5. Denied claims take about twice as long to remit.**
+Claims that were not denied all remit within 60 days of submission. Denied claims average 79 days against 40 for the rest, and 71% of denied dollars remit after 60 days, because every denial restarts the billing cycle. The longer a denied claim waits, the more likely it crosses a filing or appeal deadline and becomes a permanent write-off. Preventing a denial therefore does two things at once: it saves the write-off, and it brings the cash in about 39 days sooner on average.
 
 ---
 
@@ -47,7 +47,7 @@ Not every denial is worth chasing. Some are genuinely dead (a terminated policy,
 
 ### Prevention: the cheaper half of the fix
 
-Recovering denials after the fact costs money every time. Preventing them is cheaper because it avoids both the write-off and the rework labor on the same claim. A workflow that verifies eligibility and manages authorizations well enough to eliminate 30% of front-end denials returns a **mid-six-figure annual benefit**, using the most conservative rework-cost assumption available. That is before counting the cash-flow gain from denials that never happen and therefore never age.
+Recovering denials after the fact costs money every time. Preventing them is cheaper because it avoids both the write-off and the rework labor on the same claim. A workflow that verifies eligibility and manages authorizations well enough to eliminate 30% of front-end denials returns a **mid-six-figure annual benefit**, using the most conservative rework-cost assumption available. That is before counting the cash-flow gain from denials that never happen and so never wait the extra time to remit.
 
 These are not competing proposals. Prevention shrinks next year's denied pool; appeals recover what this year's process already let through.
 

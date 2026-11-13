@@ -7,7 +7,8 @@ Project: Hospital Revenue Cycle Denial Analysis
 
 Everything reusable lives here so the notebook stays about the analysis and not
 the plumbing: the synthetic claims generator, the CARC-code reference table,
-KPI math, A/R aging, the payer scorecard, and the two decision models
+KPI math, time to remittance, open A/R at an as-of date, the payer
+scorecard, and the two decision models
 (appeal recovery and front-end prevention). Every plotting function writes a
 PNG to ``viz_dir`` and returns the Matplotlib figure.
 
@@ -184,8 +185,7 @@ def generate_synthetic_claims(n=50000, seed=42, start="2024-01-01", end="2024-12
         hasn't caught up to).
       * Emergency skews toward eligibility denials because coverage often
         can't be verified before the patient is seen.
-      * Denied claims sit in A/R materially longer than clean claims, and
-        appealed claims longer still.
+      * Denied claims take longer to remit than clean claims.
     Nothing downstream is hard-coded to these facts; the analysis re-derives
     them, which is the point.
     """
@@ -235,7 +235,7 @@ def generate_synthetic_claims(n=50000, seed=42, start="2024-01-01", end="2024-12
 
         if p_type == "Self-Pay":
             # Self-pay lines resolve as patient-responsibility balances, not
-            # third-party denials. Modeled as unpaid-at-close for A/R realism.
+            # third-party denials. Modeled as unpaid at close.
             status = "Patient Balance"
             carc = "PR-2"
             paid = 0.0
@@ -269,10 +269,9 @@ def generate_synthetic_claims(n=50000, seed=42, start="2024-01-01", end="2024-12
         if status == "Paid" and rng.random() < 0.55:
             contractual_note = "CO-45"
 
-        # --- A/R timing ---
-        # Clean claims remit in ~2-5 weeks; denials take longer to post; the
-        # subset that gets appealed drags out further. This is what makes
-        # denied dollars an aging problem, not just a rate problem.
+        # --- remittance timing ---
+        # Clean claims remit in ~3-8 weeks; denials take longer because of the
+        # rework and resubmit cycle.
         if status == "Paid":
             remit_lag = int(rng.integers(20, 60))
         elif status == "Denied":
@@ -298,7 +297,7 @@ def generate_synthetic_claims(n=50000, seed=42, start="2024-01-01", end="2024-12
     ])
 
     # Row-wise assembly leaves the date columns as object dtype; coerce back to
-    # datetime64 so downstream arithmetic (days in A/R) works.
+    # datetime64 so downstream date arithmetic works.
     for col in ("service_date", "submission_date", "remit_date"):
         df[col] = pd.to_datetime(df[col])
 
@@ -356,8 +355,8 @@ def load_and_validate(path="../data/raw/claims.csv", n=50000, seed=42):
 
 
 def enrich(df):
-    """Attach CARC category / flags and A/R age. Kept separate from load so it
-    can be re-run after any manual data edit."""
+    """Attach CARC category / flags and days to remittance. Kept separate from
+    load so it can be re-run after any manual data edit."""
     cat = carc_frame().set_index("carc")
 
     def _lookup(code, field, default):
@@ -372,15 +371,52 @@ def enrich(df):
     df["preventable"] = df["denial_carc"].map(lambda c: _lookup(c, "preventable", False))
     df["recoverable"] = df["denial_carc"].map(lambda c: _lookup(c, "recoverable", False))
 
-    # Days in A/R = submission to remit. Open items (no remit yet) would use
-    # "today", but the synthetic set closes every claim, so this is exact.
-    df["days_in_ar"] = (df["remit_date"] - df["submission_date"]).dt.days.clip(lower=0)
-    df["ar_bucket"] = pd.cut(
-        df["days_in_ar"],
+    # Days to remit = submission date to remittance date, for every claim,
+    # paid or denied. This is a turnaround measure, not days in A/R (HFMA's
+    # days in A/R is net A/R divided by average daily net patient revenue).
+    df["days_to_remit"] = (df["remit_date"] - df["submission_date"]).dt.days.clip(lower=0)
+    df["remit_bucket"] = pd.cut(
+        df["days_to_remit"],
         bins=[-1, 30, 60, 90, 120, 10_000],
         labels=["0-30", "31-60", "61-90", "91-120", "120+"],
     )
     return df
+
+
+# ---------------------------------------------------------------------------
+# Denial rule
+# ---------------------------------------------------------------------------
+# One rule for every view (KPIs, Pareto, payer and service-line tables, the
+# two decision models): a claim is denied only when its status says so AND its
+# CARC is a true denial. Rows where the two disagree, such as a "Denied" status
+# carrying only CO-45, are not counted as denials; they are reported as a
+# data-quality count instead.
+
+DENIED_STATUSES = ("Denied", "Recovered")
+
+
+def denied_mask(df):
+    """Boolean Series: claim_status is Denied or Recovered AND is_true_denial."""
+    return df["claim_status"].isin(DENIED_STATUSES) & df["is_true_denial"].astype(bool)
+
+
+def denial_conflicts(df):
+    """Count rows where claim_status and the CARC disagree about a denial.
+
+    status_denied_code_not_denial : status Denied/Recovered, CARC is not a
+                                    true denial (e.g. Denied + CO-45)
+    code_denial_status_not_denied : CARC is a true denial, status is not
+                                    Denied/Recovered (e.g. Paid + CO-197)
+    """
+    status_denied = df["claim_status"].isin(DENIED_STATUSES)
+    code_denial = df["is_true_denial"].astype(bool)
+    a = int((status_denied & ~code_denial).sum())
+    b = int((code_denial & ~status_denied).sum())
+    return {
+        "status_denied_code_not_denial": a,
+        "code_denial_status_not_denied": b,
+        "total_conflict_rows": a + b,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -391,13 +427,13 @@ def compute_kpis(df):
     """
     The numbers a revenue-cycle director reads first. Denominators matter here:
     the denial rate is against *adjudicated third-party claims*, so self-pay
-    and patient-balance lines are excluded, and CO-45/PR contractual lines are
-    never counted as denials.
+    and patient-balance lines are excluded, and a claim counts as denied only
+    under the rule in ``denied_mask``.
     """
     third_party = df[df["payer_type"] != "Self-Pay"].copy()
 
     n_claims = len(third_party)
-    denied = third_party["claim_status"].isin(["Denied", "Recovered"])
+    denied = denied_mask(third_party)
     n_denied = int(denied.sum())
 
     # Clean claim = paid on first pass with no denial and no rework.
@@ -425,8 +461,8 @@ def compute_kpis(df):
         "total_collected": float(collected),
         "net_collection_rate": float(ncr),
         "denied_allowed_dollars": float(denied_allowed),
-        "avg_days_in_ar": float(third_party["days_in_ar"].mean()),
-        "median_days_in_ar": float(third_party["days_in_ar"].median()),
+        "avg_days_to_remit": float(third_party["days_to_remit"].mean()),
+        "median_days_to_remit": float(third_party["days_to_remit"].median()),
     }
     return kpis
 
@@ -435,7 +471,7 @@ def denial_by(df, dimension):
     """Denial rate and denied allowed-dollars grouped by a dimension
     (payer, service_line, denial_category). Third-party claims only."""
     tp = df[df["payer_type"] != "Self-Pay"].copy()
-    tp["denied_flag"] = tp["claim_status"].isin(["Denied", "Recovered"])
+    tp["denied_flag"] = denied_mask(tp)
     g = tp.groupby(dimension, observed=True).agg(
         claims=("claim_id", "count"),
         denied=("denied_flag", "sum"),
@@ -449,7 +485,7 @@ def denial_category_detail(df):
     """Per-CARC breakdown among true denials: count, allowed dollars, and the
     preventable / recoverable flags. This is the Pareto table the whole
     recommendation set is built on."""
-    d = df[(df["claim_status"].isin(["Denied", "Recovered"])) & (df["is_true_denial"])].copy()
+    d = df[denied_mask(df)].copy()
     g = d.groupby(["denial_carc", "denial_category", "preventable", "recoverable"], observed=True).agg(
         claims=("claim_id", "count"),
         allowed_dollars=("allowed_amount", "sum"),
@@ -460,22 +496,67 @@ def denial_category_detail(df):
 
 
 # ---------------------------------------------------------------------------
-# A/R aging
+# Time to remittance and open A/R
 # ---------------------------------------------------------------------------
 
-def ar_aging(df):
-    """Open allowed-dollars by aging bucket, split clean vs denied. Denied
-    dollars aging past 90 days are the ones that quietly become write-offs."""
+AGE_BUCKETS = ["0-30", "31-60", "61-90", "91-120", "120+"]
+
+
+def time_to_remittance(df):
+    """Allowed dollars for ALL third-party claims (paid and denied) by days
+    from submission to remittance, split denied vs not denied. This is a
+    turnaround view, not A/R: fully paid claims are included at full value."""
     tp = df[df["payer_type"] != "Self-Pay"].copy()
-    tp["status_group"] = np.where(
-        tp["claim_status"].isin(["Denied", "Recovered"]), "Denied / reworked", "Clean"
-    )
+    tp["status_group"] = np.where(denied_mask(tp), "Denied", "Not denied")
     piv = tp.pivot_table(
-        index="ar_bucket", columns="status_group",
+        index="remit_bucket", columns="status_group",
         values="allowed_amount", aggfunc="sum", observed=True,
     ).fillna(0.0)
-    piv = piv.reindex(["0-30", "31-60", "61-90", "91-120", "120+"]).fillna(0.0)
+    piv = piv.reindex(AGE_BUCKETS).fillna(0.0)
     return piv
+
+
+def open_ar(df, as_of):
+    """
+    Open third-party A/R at a stated as-of date.
+
+    Open balance = allowed - paid to date, for claims submitted on or before
+    ``as_of``. Payment counts as received only if the remittance date is on or
+    before ``as_of``. A claim with no balance left (e.g. paid in full) adds $0.
+    Claims are aged by days from submission to ``as_of``.
+
+    Limitation: the data has no write-off or appeal-close dates, so a denied
+    claim's balance stays open after the denial posts. Older buckets therefore
+    overstate denied balances a hospital would already have written off.
+
+    Returns (summary dict, DataFrame of open balance by age bucket split
+    denied vs not denied).
+    """
+    as_of = pd.Timestamp(as_of)
+    tp = df[(df["payer_type"] != "Self-Pay") & (df["submission_date"] <= as_of)].copy()
+    remitted = tp["remit_date"].notna() & (tp["remit_date"] <= as_of)
+    paid_to_date = np.where(remitted, tp["paid_amount"], 0.0)
+    tp["open_balance"] = (tp["allowed_amount"] - paid_to_date).clip(lower=0)
+    tp = tp[tp["open_balance"] > 0]
+
+    age = (as_of - tp["submission_date"]).dt.days
+    tp["age_bucket"] = pd.cut(age, bins=[-1, 30, 60, 90, 120, 10_000], labels=AGE_BUCKETS)
+    tp["status_group"] = np.where(denied_mask(tp), "Denied", "Not denied")
+
+    piv = tp.pivot_table(
+        index="age_bucket", columns="status_group",
+        values="open_balance", aggfunc="sum", observed=True,
+    )
+    piv = piv.reindex(index=AGE_BUCKETS, columns=["Not denied", "Denied"]).fillna(0.0)
+
+    summary = {
+        "as_of": as_of.strftime("%Y-%m-%d"),
+        "open_claims": int(len(tp)),
+        "open_balance": float(tp["open_balance"].sum()),
+        "open_balance_denied": float(tp.loc[tp["status_group"] == "Denied", "open_balance"].sum()),
+        "open_balance_over_90_days": float(tp.loc[age.loc[tp.index] > 90, "open_balance"].sum()),
+    }
+    return summary, piv
 
 
 # ---------------------------------------------------------------------------
@@ -484,10 +565,10 @@ def ar_aging(df):
 
 def payer_scorecard(df):
     """One row per payer with the metrics a payer-relations meeting runs on:
-    denial rate, average days to pay, net collection rate, and the share of
+    denial rate, average days to remit, net collection rate, and the share of
     that payer's denials that were preventable up front."""
     tp = df[df["payer_type"] != "Self-Pay"].copy()
-    tp["denied_flag"] = tp["claim_status"].isin(["Denied", "Recovered"])
+    tp["denied_flag"] = denied_mask(tp)
 
     def _row(g):
         n = len(g)
@@ -497,7 +578,7 @@ def payer_scorecard(df):
         return pd.Series({
             "claims": n,
             "denial_rate": den / n if n else np.nan,
-            "avg_days_to_pay": g["days_in_ar"].mean(),
+            "avg_days_to_remit": g["days_to_remit"].mean(),
             "net_collection_rate": g["paid_amount"].sum() / g["allowed_amount"].sum(),
             "pct_denials_preventable": prev / den if den else np.nan,
             "denied_allowed": den_rows["allowed_amount"].sum(),
@@ -524,7 +605,7 @@ def recovery_opportunity(df, target_work_rate=0.85, expected_overturn=0.56):
     target_work_rate  : share of recoverable denials the team could realistically work
     expected_overturn : overturn rate on worked appeals (from disposition history)
     """
-    rec = df[(df["recoverable"]) & (df["claim_status"].isin(["Denied", "Recovered"]))].copy()
+    rec = df[(df["recoverable"]) & denied_mask(df)].copy()
 
     recoverable_pool = rec["allowed_amount"].sum()
 
@@ -575,7 +656,7 @@ def prevention_simulation(df, reduction=0.30, rework_cost=25.0):
     rework_cost : fully-loaded cost to touch and rebill one denied claim
     """
     fe = df[
-        (df["claim_status"].isin(["Denied", "Recovered"]))
+        denied_mask(df)
         & (df["denial_category"].isin(FRONT_END_CATEGORIES))
     ].copy()
 
@@ -614,30 +695,36 @@ def prevention_simulation(df, reduction=0.30, rework_cost=25.0):
 # ---------------------------------------------------------------------------
 
 def plot_kpi_gauges(kpis, benchmarks, viz_dir="../visualizations"):
-    """Four headline KPIs against best-practice benchmarks. Bar-vs-target
-    beats a dial for a report because you can read the gap in dollars-of-effort
-    terms."""
+    """Three rate KPIs against targets, plus average days to remit, which is
+    shown without a target (it is a turnaround measure, not days in A/R)."""
     metrics = [
         ("Denial rate", kpis["denial_rate"], benchmarks["denial_rate"], True),
         ("Clean claim rate", kpis["clean_claim_rate"], benchmarks["clean_claim_rate"], False),
         ("Net collection rate", kpis["net_collection_rate"], benchmarks["net_collection_rate"], False),
-        ("Avg days in A/R", kpis["avg_days_in_ar"], benchmarks["avg_days_in_ar"], True),
+        ("Avg days to remit", kpis["avg_days_to_remit"], None, True),
     ]
     fig, axes = plt.subplots(1, 4, figsize=(15, 3.4))
     for ax, (name, val, bench, lower_better) in zip(axes, metrics):
         is_days = "days" in name.lower()
-        good = (val <= bench) if lower_better else (val >= bench)
-        color = PALETTE["paid"] if good else PALETTE["denied"]
+        if bench is None:
+            color = PALETTE["neutral"]
+        else:
+            good = (val <= bench) if lower_better else (val >= bench)
+            color = PALETTE["paid"] if good else PALETTE["denied"]
         ax.bar([name], [val], color=color, width=0.5, zorder=3)
-        ax.axhline(bench, color=PALETTE["neutral"], ls="--", lw=1.4, zorder=4)
+        if bench is not None:
+            ax.axhline(bench, color=PALETTE["neutral"], ls="--", lw=1.4, zorder=4)
         label = f"{val:,.0f}" if is_days else f"{val*100:,.1f}%"
-        bench_label = f"target {bench:,.0f}" if is_days else f"target {bench*100:,.0f}%"
+        if bench is None:
+            bench_label = "no target"
+        else:
+            bench_label = f"target {bench:,.0f}" if is_days else f"target {bench*100:,.0f}%"
         ax.text(0, val, f"  {label}", ha="center", va="bottom", fontweight="bold")
         ax.set_title(f"{name}\n({bench_label})", fontsize=11)
         ax.set_xticks([])
         if not is_days:
             ax.yaxis.set_major_formatter(mtick.FuncFormatter(lambda x, _: f"{x*100:.0f}%"))
-    fig.suptitle("Revenue-cycle KPIs vs. best-practice benchmarks", fontsize=14, fontweight="bold", y=1.05)
+    fig.suptitle("Revenue-cycle KPIs (dashed line = target)", fontsize=14, fontweight="bold", y=1.05)
     save_fig(fig, "01_kpi_scorecard.png", viz_dir)
     return fig
 
@@ -713,21 +800,21 @@ def plot_denial_by_service_line(sl_den, viz_dir="../visualizations"):
     return fig
 
 
-def plot_ar_aging(aging, viz_dir="../visualizations"):
-    """Stacked A/R aging, clean vs denied. The point of the chart is the right
-    tail: denied dollars are over-represented past 90 days."""
+def plot_time_to_remittance(ttr, viz_dir="../visualizations"):
+    """Stacked allowed dollars by days from submission to remittance, denied
+    vs not denied. Includes fully paid claims; this is not an A/R balance."""
     fig, ax = plt.subplots(figsize=(10.5, 4.8))
-    buckets = aging.index.tolist()
-    clean = aging.get("Clean", pd.Series(0, index=buckets))
-    denied = aging.get("Denied / reworked", pd.Series(0, index=buckets))
-    ax.bar(buckets, clean, label="Clean", color=PALETTE["paid"], zorder=3)
-    ax.bar(buckets, denied, bottom=clean, label="Denied / reworked", color=PALETTE["denied"], zorder=3)
+    buckets = ttr.index.tolist()
+    not_denied = ttr.get("Not denied", pd.Series(0, index=buckets))
+    denied = ttr.get("Denied", pd.Series(0, index=buckets))
+    ax.bar(buckets, not_denied, label="Not denied", color=PALETTE["paid"], zorder=3)
+    ax.bar(buckets, denied, bottom=not_denied, label="Denied", color=PALETTE["denied"], zorder=3)
     _dollars(ax, "y")
-    ax.set_ylabel("Open allowed dollars")
-    ax.set_xlabel("Days in A/R")
-    ax.set_title("A/R aging: denied dollars skew into the older buckets")
+    ax.set_ylabel("Allowed dollars (all claims)")
+    ax.set_xlabel("Days from submission to remittance")
+    ax.set_title("Time to remittance: denied claims take longer to remit")
     ax.legend()
-    save_fig(fig, "05_ar_aging.png", viz_dir)
+    save_fig(fig, "05_time_to_remittance.png", viz_dir)
     return fig
 
 

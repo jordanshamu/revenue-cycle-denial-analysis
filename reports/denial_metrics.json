@@ -10,14 +10,18 @@
     "total_collected": 123975510.62,
     "net_collection_rate": 0.9391630800302622,
     "denied_allowed_dollars": 9485225.15,
-    "avg_days_in_ar": 42.450667614583104,
-    "median_days_in_ar": 41.0
+    "avg_days_to_remit": 42.450667614583104,
+    "median_days_to_remit": 41.0
   },
   "benchmarks": {
     "denial_rate": 0.05,
     "clean_claim_rate": 0.95,
-    "net_collection_rate": 0.96,
-    "avg_days_in_ar": 40
+    "net_collection_rate": 0.96
+  },
+  "data_quality": {
+    "status_denied_code_not_denial": 0,
+    "code_denial_status_not_denied": 0,
+    "total_conflict_rows": 0
   },
   "top_denial_reasons": [
     {
@@ -106,7 +110,7 @@
       "payer": "Aetna Managed Care",
       "claims": 5515.0,
       "denial_rate": 0.11876699909338169,
-      "avg_days_to_pay": 44.48467815049864,
+      "avg_days_to_remit": 44.48467815049864,
       "net_collection_rate": 0.9047836847160606,
       "pct_denials_preventable": 0.9083969465648855,
       "denied_allowed": 1902476.04
@@ -115,7 +119,7 @@
       "payer": "Medicaid",
       "claims": 6844.0,
       "denial_rate": 0.08547632963179427,
-      "avg_days_to_pay": 42.86966686148451,
+      "avg_days_to_remit": 42.86966686148451,
       "net_collection_rate": 0.934093104385203,
       "pct_denials_preventable": 0.7299145299145299,
       "denied_allowed": 1255547.42
@@ -124,7 +128,7 @@
       "payer": "UnitedHealthcare",
       "claims": 6091.0,
       "denial_rate": 0.07962567722869808,
-      "avg_days_to_pay": 42.4370382531604,
+      "avg_days_to_remit": 42.4370382531604,
       "net_collection_rate": 0.9369564559804964,
       "pct_denials_preventable": 0.7835051546391752,
       "denied_allowed": 1600157.23
@@ -133,7 +137,7 @@
       "payer": "BlueCross PPO",
       "claims": 9606.0,
       "denial_rate": 0.0638142827399542,
-      "avg_days_to_pay": 42.13137622319384,
+      "avg_days_to_remit": 42.13137622319384,
       "net_collection_rate": 0.9426745071384632,
       "pct_denials_preventable": 0.8075040783034257,
       "denied_allowed": 2212513.25
@@ -142,7 +146,7 @@
       "payer": "Medicare",
       "claims": 16955.0,
       "denial_rate": 0.05591271011501032,
-      "avg_days_to_pay": 41.80572102624595,
+      "avg_days_to_remit": 41.80572102624595,
       "net_collection_rate": 0.9523356346341337,
       "pct_denials_preventable": 0.7236286919831224,
       "denied_allowed": 2514531.21
@@ -206,6 +210,73 @@
       "denial_rate": 0.058885754583921014
     }
   ],
+  "time_to_remittance": {
+    "avg_days_to_remit_denied": 78.71059038344492,
+    "avg_days_to_remit_not_denied": 39.59506291192331,
+    "max_days_to_remit_not_denied": 59,
+    "pct_denied_dollars_over_60_days": 0.712380285459012,
+    "allowed_by_bucket": [
+      {
+        "remit_bucket": "0-30",
+        "Denied": 0.0,
+        "Not denied": 33448626.08
+      },
+      {
+        "remit_bucket": "31-60",
+        "Denied": 2728137.75,
+        "Not denied": 89072520.46
+      },
+      {
+        "remit_bucket": "61-90",
+        "Denied": 3745304.45,
+        "Not denied": 0.0
+      },
+      {
+        "remit_bucket": "91-120",
+        "Denied": 3011782.95,
+        "Not denied": 0.0
+      },
+      {
+        "remit_bucket": "120+",
+        "Denied": 0.0,
+        "Not denied": 0.0
+      }
+    ]
+  },
+  "open_ar": {
+    "as_of": "2024-12-31",
+    "open_claims": 7369,
+    "open_balance": 21151638.72,
+    "open_balance_denied": 8229100.01,
+    "open_balance_over_90_days": 5805085.21,
+    "balance_by_bucket": [
+      {
+        "age_bucket": "0-30",
+        "Not denied": 9426738.71,
+        "Denied": 736278.16
+      },
+      {
+        "age_bucket": "31-60",
+        "Not denied": 3495800.0,
+        "Denied": 878493.66
+      },
+      {
+        "age_bucket": "61-90",
+        "Not denied": 0.0,
+        "Denied": 809242.98
+      },
+      {
+        "age_bucket": "91-120",
+        "Not denied": 0.0,
+        "Denied": 635799.36
+      },
+      {
+        "age_bucket": "120+",
+        "Not denied": 0.0,
+        "Denied": 5169285.85
+      }
+    ]
+  },
   "recovery": {
     "recoverable_pool": 7439525.999999999,
     "already_recovered": 1454364.0799999998,
